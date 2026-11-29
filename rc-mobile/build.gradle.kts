@@ -14,6 +14,14 @@ android {
         versionName = "0.1.0"
     }
 
+    packaging {
+        resources {
+            // Los JAR de Bouncy Castle traen la misma licencia: se conserva una copia.
+            pickFirsts += "META-INF/LICENSE.md"
+            excludes += "META-INF/versions/*/OSGI-INF/MANIFEST.MF"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

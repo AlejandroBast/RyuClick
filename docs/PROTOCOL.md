@@ -58,7 +58,47 @@ ACK del evento 9 en la sesión `0x01020304`:
  R  C  v1 ACK └ sessionId ┘ └ seq 9 ┘
 ```
 
+## Vinculación y DTLS
+
+Implementación: `rc-protocol` → `com.ryuclick.protocol.security`.
+
+### QR
+
+```text
+ryuclick://pair?v=1&h=<ip>&p=<puerto>&s=<sessionId hex>&k=<clave base64url>
+```
+
+| Dato | Contenido |
+|---|---|
+| `v` | Versión de protocolo; si no coincide el teléfono informa "versión incompatible" |
+| `h`, `p` | IP LAN y puerto UDP del receptor |
+| `s` | `sessionId` aleatorio de esta vinculación; viaja en la cabecera de cada datagrama |
+| `k` | Clave aleatoria de 32 bytes (`PairingKey`), solo en memoria, caduca y es de un solo uso |
+
+`PairingInfo.toString()` y `PairingKey.toString()` nunca muestran la clave.
+
+### Handshake
+
+| Parámetro | Valor |
+|---|---|
+| Biblioteca | Bouncy Castle `bctls-jdk18on` 1.87, crypto `BcTlsCrypto` (Java puro, igual en Android y Windows) |
+| Protocolo | DTLS 1.2 |
+| Autenticación | PSK = clave del QR; identidad PSK = `rc1-<sessionId hex>` |
+| Suites | `TLS_ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256`, `TLS_ECDHE_PSK_WITH_AES_128_GCM_SHA256` (ECDHE da secreto hacia adelante) |
+| Anti-suplantación | `DTLSVerifier` (cookie HelloVerifyRequest) antes de reservar estado |
+| Timeout de handshake | 5 s (**provisional**) |
+
+Comportamiento del receptor (`DtlsReceiver.accept`):
+
+1. Espera ClientHello hasta el plazo dado o hasta que caduque la clave.
+2. Si el handshake falla (clave incorrecta, interrupción), **la clave no se gasta** y sigue esperando.
+3. Si sale bien, **consume la clave** y conecta el socket solo a ese teléfono: el sistema descarta datagramas de cualquier otro origen (RF-005).
+
+Después, `SecureChannel` envía y recibe paquetes RC y descarta los de otro `sessionId`.
+
 ## Pendiente
 
 - Puerto definitivo y política de reintentos de BUTTON (número y plazo).
-- Cómo se asigna `sessionId` durante la vinculación DTLS.
+- Duración de la clave del QR (los tests usan 2 min).
+- Evaluar DTLS 1.3 con PSK externa (Bouncy Castle ya lo soporta) cuando el prototipo funcione en el teléfono.
+- Reducir el tamaño del APK con R8 en release (Bouncy Castle completo ocupa ~4 MB en debug).

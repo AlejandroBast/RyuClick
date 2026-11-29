@@ -8,6 +8,8 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 dependencies {
+    api(libs.bouncycastle.tls)
+
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.launcher)
