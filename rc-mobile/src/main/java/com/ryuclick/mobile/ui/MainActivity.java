@@ -4,12 +4,17 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
+import android.content.ActivityNotFoundException;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.Build;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -27,6 +32,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 import com.ryuclick.mobile.R;
 import com.ryuclick.mobile.gestures.GestureRecognizer;
@@ -37,9 +43,17 @@ import com.ryuclick.protocol.client.PhoneSession;
 import com.ryuclick.protocol.enums.Button;
 import com.ryuclick.protocol.enums.ButtonAction;
 import com.ryuclick.protocol.security.PairingInfo;
+import com.ryuclick.protocol.update.AppVersion;
+import com.ryuclick.protocol.update.ReleaseInfo;
+import com.ryuclick.protocol.update.UpdateChecker;
+import com.ryuclick.protocol.update.UpdateSchedule;
 import com.ryuclick.protocol.validation.IncompatibleVersionException;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Pantalla principal del cliente Android (diseño del usuario): página Inicio, página Touchpad con
@@ -55,6 +69,19 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
     private enum Page { HOME, TOUCHPAD }
 
     private PhoneClient client;
+    private AppVersion appVersion;
+    private UpdateChecker updateChecker;
+    private UpdateSchedule updateSchedule;
+    private ReleaseInfo pendingRelease;
+    private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable hourlyUpdateCheck = new Runnable() {
+        @Override
+        public void run() {
+            checkUpdatesIfDue();
+            mainHandler.postDelayed(this, UpdateSchedule.POLL_INTERVAL_MS);
+        }
+    };
     private GestureRecognizer recognizer;
     private RecentDevices recents;
 
@@ -106,6 +133,7 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
         }, density);
 
         bindViews();
+        setupUpdates();
         applyInsets();
         setupBackHandling();
         renderRecents();
@@ -520,12 +548,14 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
 
     private void showSettings() {
         new AlertDialog.Builder(this)
-                .setTitle("RyuClick 0.1.0")
+                .setTitle("RyuClick " + appVersion)
                 .setMessage("Your touch. Your control.\n\n"
                         + "Controla tu PC por la red local, sin Internet ni nube. "
                         + "La conexión va cifrada con DTLS y cada código QR sirve una sola vez.\n\n"
-                        + "El historial solo guarda nombre, IP y fecha; nunca claves.")
+                        + "El historial solo guarda nombre, IP y fecha; nunca claves.\n\n"
+                        + "Una vez al día se consulta en GitHub si hay versiones nuevas (solo la versión).")
                 .setPositiveButton("Cerrar", null)
+                .setNegativeButton(R.string.update_check, (d, w) -> checkUpdatesNow())
                 .setNeutralButton("Borrar historial", (d, w) -> {
                     recents.clear();
                     renderRecents();
@@ -533,7 +563,109 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
                 .show();
     }
 
+    // ---- Actualizaciones ----
+
+    /** Revisa versiones nuevas en GitHub al abrir (si pasó un día) y cada hora mientras está abierta. */
+    private void setupUpdates() {
+        String version = "0.0.0";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // No ocurre: es nuestro propio paquete.
+        }
+        appVersion = AppVersion.parse(version);
+        updateChecker = new UpdateChecker("RyuClick-Android", appVersion);
+        SharedPreferences prefs = getSharedPreferences("updates", MODE_PRIVATE);
+        updateSchedule = new UpdateSchedule(updateChecker, appVersion, new UpdateSchedule.Store() {
+            @Override
+            public long lastCheckMs() {
+                return prefs.getLong("lastCheckMs", 0);
+            }
+
+            @Override
+            public void setLastCheckMs(long value) {
+                prefs.edit().putLong("lastCheckMs", value).apply();
+            }
+
+            @Override
+            public String dismissedVersion() {
+                return prefs.getString("dismissedVersion", null);
+            }
+
+            @Override
+            public void setDismissedVersion(String v) {
+                prefs.edit().putString("dismissedVersion", v).apply();
+            }
+        });
+        findViewById(R.id.update_download).setOnClickListener(v -> {
+            if (pendingRelease != null) {
+                openReleasePage(pendingRelease);
+            }
+        });
+        findViewById(R.id.update_later).setOnClickListener(v -> {
+            if (pendingRelease != null) {
+                ReleaseInfo r = pendingRelease;
+                updateExecutor.execute(() -> updateSchedule.dismiss(r));
+            }
+            showUpdateBanner(null);
+        });
+    }
+
+    private void checkUpdatesIfDue() {
+        updateExecutor.execute(() -> updateSchedule.checkIfDue(System.currentTimeMillis(),
+                release -> runOnUiThread(() -> showUpdateBanner(release))));
+    }
+
+    private void checkUpdatesNow() {
+        Toast.makeText(this, R.string.update_checking, Toast.LENGTH_SHORT).show();
+        updateExecutor.execute(() -> {
+            try {
+                Optional<ReleaseInfo> found = updateChecker.newerThan(appVersion);
+                runOnUiThread(() -> {
+                    if (found.isPresent()) {
+                        showUpdateBanner(found.get());
+                        showPage(Page.HOME);
+                    } else {
+                        Toast.makeText(this, getString(R.string.update_none, appVersion.toString()),
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (IOException | RuntimeException e) {
+                runOnUiThread(() -> Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void showUpdateBanner(ReleaseInfo release) {
+        pendingRelease = release;
+        View banner = findViewById(R.id.update_banner);
+        banner.setVisibility(release == null ? View.GONE : View.VISIBLE);
+        if (release != null) {
+            ((TextView) findViewById(R.id.update_text)).setText(
+                    getString(R.string.update_available, release.version().toString()));
+        }
+    }
+
+    /** Abre la página de la release en el navegador, solo si es del repositorio oficial. */
+    private void openReleasePage(ReleaseInfo release) {
+        if (!release.pageUrl().startsWith(UpdateChecker.TRUSTED_PAGE_PREFIX)) {
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl())));
+        } catch (ActivityNotFoundException e) {
+            showHomeStatus("No hay un navegador para abrir la descarga.", true);
+        }
+    }
+
     // ---- Ciclo de vida ----
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        mainHandler.removeCallbacks(hourlyUpdateCheck);
+        mainHandler.post(hourlyUpdateCheck);
+    }
 
     private void setupBackHandling() {
         if (Build.VERSION.SDK_INT >= 33) {
@@ -567,6 +699,7 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
     @Override
     protected void onPause() {
         super.onPause();
+        mainHandler.removeCallbacks(hourlyUpdateCheck);
         // Nunca dejar un botón pulsado si la app pasa a segundo plano.
         recognizer.cancel();
     }
@@ -577,6 +710,7 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
         if (isFinishing()) {
             client.close();
         }
+        updateExecutor.shutdownNow();
     }
 
     // ---- Utilidades ----

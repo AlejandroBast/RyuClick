@@ -29,4 +29,11 @@
     <string name="connect">Conectar</string>
     <string name="cancel">Cancelar</string>
     <string name="touch_surface">Superficie táctil</string>
+    <string name="update_available">Nueva versión %1$s disponible</string>
+    <string name="update_download">Descargar</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_check">Buscar actualizaciones</string>
+    <string name="update_checking">Consultando GitHub…</string>
+    <string name="update_none">Tienes la última versión (%1$s).</string>
+    <string name="update_failed">No se pudo consultar GitHub. Comprueba la conexión a Internet.</string>
 </resources>
