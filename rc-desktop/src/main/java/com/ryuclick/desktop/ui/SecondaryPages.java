@@ -170,18 +170,13 @@ final class SecondaryPages {
                     + "este PC por la red local. El control funciona sin Internet y sin nube.", 530),
                     Font.PLAIN, 14f, Theme.TEXT), 222, 186, 540, 44));
             card.add(at(UiKit.muted("Seguridad: DTLS 1.2 con clave temporal de un solo uso.", 13f), 222, 244, 520, 20));
-            card.add(at(UiKit.muted("Licencia: pendiente de definir.", 13f), 222, 266, 520, 20));
             checkButton = new OutlineButton("Buscar actualizaciones", null, () -> {
                 checkResult.setForeground(Theme.TEXT_MUTED);
                 checkResult.setText("Consultando GitHub...");
                 onCheckUpdates.run();
             });
-            card.add(at(checkButton, 222, 306, 220, 36));
-            card.add(at(checkResult, 222, 350, 540, 20));
-            JLabel note = UiKit.muted(UiKit.wrap("Una vez al día RyuClick consulta en GitHub si hay versiones nuevas "
-                    + "(solo la versión, ningún dato tuyo). Sin Internet sigue funcionando por la red local.", 540), 12f);
-            note.setVerticalAlignment(JLabel.TOP);
-            card.add(at(note, 222, 378, 560, 40));
+            card.add(at(checkButton, 222, 284, 220, 36));
+            card.add(at(checkResult, 222, 328, 540, 20));
             add(card);
         }
 
