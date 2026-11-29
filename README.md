@@ -29,6 +29,17 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 .\gradlew.bat :rc-mobile:assembleDebug  # genera el APK de debug
 ```
 
+## Actualizaciones
+
+El receptor y la app móvil consultan una vez al día la última **Release** de este repositorio en GitHub (solo la versión, sin datos del usuario). Si es más nueva que la instalada, muestran un aviso con un botón que abre su página de descarga. Sin Internet no pasa nada: el control por red local sigue funcionando.
+
+Para publicar una versión:
+
+1. Subir `VERSION` en `rc-desktop/.../RyuClickDesktop.java` y `versionName`/`versionCode` en `rc-mobile/build.gradle.kts`.
+2. Crear en GitHub una Release con etiqueta `vX.Y.Z` (por ejemplo `v0.2.0`) y adjuntar el instalador y el APK.
+
+Los borradores y las preversiones no generan aviso.
+
 ## Documentación
 - [Especificación de requisitos (SRS)](docs/SRS.md)
 - [Protocolo RC v1: formato de datagrama](docs/PROTOCOL.md)
