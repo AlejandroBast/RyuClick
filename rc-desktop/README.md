@@ -18,5 +18,8 @@ Responsabilidad: generar el QR temporal, gestionar la sesión, recibir eventos y
 - `session.Receiver`: abre el puerto, genera el QR y mantiene la sesión DTLS en el hilo `rc-receiver`.
 - `session.ControlEventHandler`: punto donde se conectará SendInput (pendiente).
 - `network.LanAddressFinder`: elige la IP LAN para el QR evitando VPN y adaptadores virtuales.
+- `session.ReceiverController`: interruptor "Permitir conexiones", renovación automática del QR y estado para la ventana.
+- `ui`: ventana fija de 1024x576 según el diseño (`docs/design/desktop-mockup.png`) con las páginas Inicio, Conexiones, Configuración y Acerca de. Los iconos y el logo son los SVG de `src/main/resources/.../assets`.
+- Capturas de verificación: `.\gradlew.bat :rc-desktop:test` las genera en `rc-desktop/build/snapshots`.
 
 Ver [SRS](../docs/SRS.md) §5, §6.2.

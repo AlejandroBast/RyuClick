@@ -37,12 +37,16 @@ public final class Receiver implements Closeable {
     /** Espera máxima de cada lectura, para atender {@link #disconnect} con rapidez. */
     private static final int POLL_MS = 100;
 
+    /** Mensaje de error cuando el QR caduca sin que nadie se vincule. */
+    public static final String QR_EXPIRED_MESSAGE = "el código QR caducó; genera uno nuevo";
+
     private final ReceiverSession session;
     private final SecureRandom random = new SecureRandom();
     private final AtomicReference<CloseReason> pendingClose = new AtomicReference<>();
 
     private Thread worker;
     private DatagramSocket socket;
+    private volatile String peerAddress;
 
     public Receiver(String pcName, ControlEventHandler handler, SessionListener listener) {
         this.session = new ReceiverSession(pcName, handler, listener);
@@ -109,6 +113,15 @@ public final class Receiver implements Closeable {
         return session.state();
     }
 
+    /** IP del teléfono con canal abierto, o {@code null}. */
+    public String peerAddress() {
+        return peerAddress;
+    }
+
+    private static String hostOf(SecureChannel channel) {
+        return channel.peer() instanceof InetSocketAddress a ? a.getAddress().getHostAddress() : String.valueOf(channel.peer());
+    }
+
     @Override
     public void close() {
         disconnect();
@@ -125,7 +138,7 @@ public final class Receiver implements Closeable {
             try {
                 channel = DtlsReceiver.accept(sock, key, sessionId, timeoutMs);
             } catch (SocketTimeoutException e) {
-                session.pairingFailed("el código QR caducó; genera uno nuevo");
+                session.pairingFailed(QR_EXPIRED_MESSAGE);
                 return;
             } catch (SocketException e) {
                 if (pendingClose.get() != null) {
@@ -139,6 +152,7 @@ public final class Receiver implements Closeable {
                 session.close(CloseReason.USER);
                 return;
             }
+            peerAddress = hostOf(channel);
             send(channel, session.channelOpened(now()));
             loop(channel);
         } catch (IOException e) {
@@ -146,6 +160,7 @@ public final class Receiver implements Closeable {
             session.pairingFailed("error de red durante la vinculación");
             session.connectionLost("se perdió la conexión con el teléfono");
         } finally {
+            peerAddress = null;
             key.consume();
             if (channel != null) {
                 try {

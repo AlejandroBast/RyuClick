@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1254 1254" width="1254" height="1254">
+<title>RyuClick — Neon Dragon Mouse</title>
+<defs>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FF45D4"/><stop offset=".45" stop-color="#F000FF"/><stop offset="1" stop-color="#FF00CC"/></linearGradient>
+<linearGradient id="horn" x1="0" y1="0" x2=".35" y2="1"><stop stop-color="#FF00EE"/><stop offset=".48" stop-color="#F000FF"/><stop offset=".77" stop-color="#A0009C"/><stop offset="1" stop-color="#220014"/></linearGradient>
+<linearGradient id="eye" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#390026"/><stop offset=".6" stop-color="#FF00DD"/><stop offset="1" stop-color="#FF45D4"/></linearGradient>
+<linearGradient id="cheek" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#160012"/><stop offset=".7" stop-color="#DE00D0"/><stop offset="1" stop-color="#FF00AA"/></linearGradient>
+<linearGradient id="wheel" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FF45D4"/><stop offset=".55" stop-color="#CA00CD"/><stop offset="1" stop-color="#21001F"/></linearGradient>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="15" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<g id="left">
+<path d="M514 176 C447 228 411 302 425 370 C434 424 472 473 489 544 C455 489 417 461 382 437 C326 381 386 255 514 176Z" fill="url(#horn)"/>
+<path d="M398 555 C430 617 521 638 565 734 C517 693 481 692 463 647 C433 628 410 598 398 555Z" fill="url(#eye)"/>
+<path d="M466 646 C499 666 532 689 558 725 C520 705 492 710 466 646Z" fill="#FFC5FF" filter="url(#glow)"/>
+<path d="M418 688 C449 735 496 747 538 801 C560 829 557 854 555 872 C566 890 601 894 619 949 C614 904 599 876 572 865 C577 799 531 763 481 728 C452 709 431 698 418 688Z" fill="url(#cheek)"/>
+</g>
+</defs>
+<rect width="1254" height="1254" fill="#050305"/>
+<g filter="url(#glow)" opacity=".7" fill="none" stroke="#FF00AA" stroke-width="19"><path d="M624 285 C477 285 358 401 358 559 V750 C358 901 469 1022 624 1022 C779 1022 890 901 890 750 V559 C890 401 771 285 624 285Z"/></g>
+<path d="M624 285 C477 285 358 401 358 559 V750 C358 901 469 1022 624 1022 C779 1022 890 901 890 750 V559 C890 401 771 285 624 285Z" fill="none" stroke="url(#rim)" stroke-width="17"/>
+<path d="M624 285 V379 M624 548 L624 746" fill="none" stroke="url(#cheek)" stroke-width="12"/>
+<path d="M624 285 V379" stroke="#FF45D4" stroke-width="13"/>
+<rect x="588" y="377" width="72" height="170" rx="36" fill="#0D0A12" stroke="#F000F0" stroke-width="7"/>
+<rect x="601" y="394" width="46" height="137" rx="23" fill="url(#wheel)"/>
+<g stroke="#780071" stroke-width="4" fill="none" opacity=".85">
+<path d="M602 409 Q624 400 646 409 M602 422 Q624 413 646 422 M602 435 Q624 426 646 435 M602 448 Q624 439 646 448 M602 461 Q624 452 646 461 M602 474 Q624 465 646 474 M602 487 Q624 478 646 487 M602 500 Q624 491 646 500 M604 513 Q624 506 644 513"/>
+</g>
+<use xlink:href="#left"/><use xlink:href="#left" transform="translate(1248 0) scale(-1 1)"/>
+</svg>

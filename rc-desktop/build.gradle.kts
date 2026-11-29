@@ -9,6 +9,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 dependencies {
     implementation(project(":rc-protocol"))
+    implementation(libs.jsvg)
+    implementation(libs.qrcodegen)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

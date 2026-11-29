@@ -2,9 +2,13 @@
 agp = "9.5.3"
 junit = "5.13.4"
 bouncycastle = "1.87"
+jsvg = "2.2.0"
+qrcodegen = "1.8.0"
 
 [libraries]
 bouncycastle-tls = { module = "org.bouncycastle:bctls-jdk18on", version.ref = "bouncycastle" }
+jsvg = { module = "com.github.weisj:jsvg", version.ref = "jsvg" }
+qrcodegen = { module = "io.nayuki:qrcodegen", version.ref = "qrcodegen" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
