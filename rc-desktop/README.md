@@ -12,4 +12,11 @@ Responsabilidad: generar el QR temporal, gestionar la sesión, recibir eventos y
 | `security` | Canal DTLS, clave temporal de un solo uso. |
 | `session` | Estados, orden de eventos, ACK, deduplicación y timeout de 2 s. |
 
+## Estado
+
+- `session.ReceiverSession`: máquina de estados sin red ni reloj propio (HELLO, STATE cada 500 ms, timeout 2 s, CLOSE).
+- `session.Receiver`: abre el puerto, genera el QR y mantiene la sesión DTLS en el hilo `rc-receiver`.
+- `session.ControlEventHandler`: punto donde se conectará SendInput (pendiente).
+- `network.LanAddressFinder`: elige la IP LAN para el QR evitando VPN y adaptadores virtuales.
+
 Ver [SRS](../docs/SRS.md) §5, §6.2.

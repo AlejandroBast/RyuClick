@@ -9,6 +9,14 @@ tasks.withType<JavaCompile>().configureEach {
 
 dependencies {
     implementation(project(":rc-protocol"))
+
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 application {
