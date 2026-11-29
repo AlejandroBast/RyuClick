@@ -18,5 +18,16 @@ RyuClick/
 └── docs/SRS.md   # Especificación de requisitos
 ```
 
+## Compilar
+
+Requisitos: Android Studio (incluye JDK y SDK de Android). Abrir la carpeta raíz en Android Studio, o desde terminal con `JAVA_HOME` apuntando al JDK de Android Studio:
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat build                  # compila todo y ejecuta tests
+.\gradlew.bat :rc-desktop:run        # abre el receptor Windows
+.\gradlew.bat :rc-mobile:assembleDebug  # genera el APK de debug
+```
+
 ## Documentación
 - [Especificación de requisitos (SRS)](docs/SRS.md)
