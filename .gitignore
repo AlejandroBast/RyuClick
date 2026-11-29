@@ -1,0 +1,22 @@
+# Memoria local de sesiones (no se sube al repo)
+RyuClickMemory.md
+
+# Java / Gradle / Android
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+build/
+out/
+.gradle/
+local.properties
+*.apk
+*.aab
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Sistema
+.DS_Store
+Thumbs.db
