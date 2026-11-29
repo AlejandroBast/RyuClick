@@ -552,8 +552,7 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
                 .setMessage("Your touch. Your control.\n\n"
                         + "Controla tu PC por la red local, sin Internet ni nube. "
                         + "La conexión va cifrada con DTLS y cada código QR sirve una sola vez.\n\n"
-                        + "El historial solo guarda nombre, IP y fecha; nunca claves.\n\n"
-                        + "Una vez al día se consulta en GitHub si hay versiones nuevas (solo la versión).")
+                        + "El historial solo guarda nombre, IP y fecha; nunca claves.")
                 .setPositiveButton("Cerrar", null)
                 .setNegativeButton(R.string.update_check, (d, w) -> checkUpdatesNow())
                 .setNeutralButton("Borrar historial", (d, w) -> {
