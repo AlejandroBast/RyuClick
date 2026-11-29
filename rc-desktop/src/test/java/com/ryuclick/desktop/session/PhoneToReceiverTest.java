@@ -33,7 +33,8 @@ class PhoneToReceiverTest {
 
     /** Como FakeHandler, pero confirma botones como hará el adaptador real. */
     private static final class FakeAckingHandler implements ControlEventHandler {
-        final com.ryuclick.desktop.input.PendingInputHandler acks = new com.ryuclick.desktop.input.PendingInputHandler();
+        final com.ryuclick.desktop.input.RecordingMouse mouse = new com.ryuclick.desktop.input.RecordingMouse();
+        final com.ryuclick.desktop.input.InputApplier acks = new com.ryuclick.desktop.input.InputApplier(mouse);
         final List<Packet> handled = new java.util.concurrent.CopyOnWriteArrayList<>();
         final java.util.concurrent.atomic.AtomicInteger releases = new java.util.concurrent.atomic.AtomicInteger();
 
@@ -56,6 +57,7 @@ class PhoneToReceiverTest {
         @Override
         public void releaseAll() {
             releases.incrementAndGet();
+            acks.releaseAll();
         }
     }
 
@@ -108,6 +110,14 @@ class PhoneToReceiverTest {
         Move move = (Move) handler.handled.stream().filter(p -> p instanceof Move).findFirst().orElseThrow();
         assertEquals(40, move.totalX());
         assertEquals(-10, move.totalY());
+        long until = System.currentTimeMillis() + 3000;
+        while (handler.mouse.count("LEFT UP") < 1 && System.currentTimeMillis() < until) {
+            Thread.sleep(10);
+        }
+        assertEquals(40, handler.mouse.x, "el cursor se desplazó lo mismo que el dedo");
+        assertEquals(-10, handler.mouse.y);
+        assertEquals(1, handler.mouse.count("LEFT DOWN"), "un solo clic aunque haya reenvíos");
+        assertEquals(1, handler.mouse.count("LEFT UP"));
         long downs = handler.handled.stream()
                 .filter(p -> p instanceof ButtonEvent b && b.action() == ButtonAction.DOWN).count();
         assertTrue(downs >= 1);
