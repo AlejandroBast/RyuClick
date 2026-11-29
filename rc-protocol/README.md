@@ -11,4 +11,4 @@ Responsabilidad: tipos de mensaje, serialización, secuencias, confirmaciones y 
 | `enums` | Tipos de mensaje, botones, acciones DOWN/UP. |
 | `validation` | Validación de tipos, rangos y tamaños antes de aplicar eventos. |
 
-El formato binario, puerto y política de reintentos están pendientes de definir. Ver [SRS](../docs/SRS.md) §5.
+Formato binario v1 documentado en [docs/PROTOCOL.md](../docs/PROTOCOL.md). El puerto y la política de reintentos siguen siendo provisionales. Ver [SRS](../docs/SRS.md) §5.

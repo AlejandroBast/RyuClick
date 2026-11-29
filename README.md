@@ -31,3 +31,4 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 
 ## Documentación
 - [Especificación de requisitos (SRS)](docs/SRS.md)
+- [Protocolo RC v1: formato de datagrama](docs/PROTOCOL.md)
