@@ -1,23 +1,602 @@
 package com.ryuclick.mobile.ui;
 
+import android.Manifest;
 import android.app.Activity;
-import android.graphics.Color;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.format.DateUtils;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
-import com.ryuclick.protocol.ProtocolVersion;
+import android.window.OnBackInvokedDispatcher;
+import com.ryuclick.mobile.R;
+import com.ryuclick.mobile.gestures.GestureRecognizer;
+import com.ryuclick.mobile.session.RecentDevices;
+import com.ryuclick.protocol.ProtocolLimits;
+import com.ryuclick.protocol.client.PhoneClient;
+import com.ryuclick.protocol.client.PhoneSession;
+import com.ryuclick.protocol.enums.Button;
+import com.ryuclick.protocol.enums.ButtonAction;
+import com.ryuclick.protocol.security.PairingInfo;
+import com.ryuclick.protocol.validation.IncompatibleVersionException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
-/** Pantalla inicial provisional del cliente Android. */
-public class MainActivity extends Activity {
+/**
+ * Pantalla principal del cliente Android (diseño del usuario): página Inicio, página Touchpad con
+ * modo pantalla completa y barra inferior. Conecta con el PC mediante {@link PhoneClient}.
+ */
+public final class MainActivity extends Activity implements PhoneSession.Listener {
+
+    private static final int SCAN_REQUEST = 1;
+    private static final int LOCAL_NETWORK_REQUEST = 2;
+    /** Permiso de red local obligatorio desde Android 17 (API 37). */
+    private static final String ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
+
+    private enum Page { HOME, TOUCHPAD }
+
+    private PhoneClient client;
+    private GestureRecognizer recognizer;
+    private RecentDevices recents;
+
+    private Page page = Page.HOME;
+    private boolean fullscreen;
+    private boolean connected;
+    private boolean connecting;
+    private String pcName;
+    private String pcHost;
+    private PairingInfo waitingForPermission;
+
+    private View root;
+    private View pageHome;
+    private View pageTouchpad;
+    private View bottomNav;
+    private TextView homeStatus;
+    private TextView pcNameView;
+    private TextView statusText;
+    private View statusDot;
+    private TouchSurfaceView surface;
+    private ImageButton precisionButton;
+    private ImageButton fullscreenButton;
+    private View scrollButton;
+    private LinearLayout recentList;
+    private TextView recentEmpty;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        TextView text = new TextView(this);
-        text.setText("RyuClick · protocolo v" + ProtocolVersion.CURRENT);
-        text.setTextColor(Color.parseColor("#F8F5FF"));
-        text.setBackgroundColor(Color.parseColor("#0D0A12"));
-        text.setGravity(Gravity.CENTER);
-        setContentView(text);
+        setContentView(R.layout.activity_main);
+        recents = new RecentDevices(this);
+        client = new PhoneClient(phoneName(), this);
+        float density = getResources().getDisplayMetrics().density;
+        recognizer = new GestureRecognizer(new GestureRecognizer.Output() {
+            @Override
+            public void move(int dx, int dy) {
+                client.session().addMotion(dx, dy);
+            }
+
+            @Override
+            public void wheel(int delta) {
+                client.session().addWheel(delta);
+            }
+
+            @Override
+            public void button(Button button, ButtonAction action) {
+                client.session().button(button, action);
+            }
+        }, density);
+
+        bindViews();
+        applyInsets();
+        setupBackHandling();
+        renderRecents();
+        renderConnection();
+        showPage(Page.HOME);
+    }
+
+    // ---- Vistas ----
+
+    private void bindViews() {
+        root = findViewById(R.id.root);
+        pageHome = findViewById(R.id.page_home);
+        pageTouchpad = findViewById(R.id.page_touchpad);
+        bottomNav = findViewById(R.id.bottom_nav);
+        homeStatus = findViewById(R.id.home_status);
+        pcNameView = findViewById(R.id.pc_name);
+        statusText = findViewById(R.id.status_text);
+        statusDot = findViewById(R.id.status_dot);
+        surface = findViewById(R.id.touch_surface);
+        precisionButton = findViewById(R.id.button_precision);
+        fullscreenButton = findViewById(R.id.button_fullscreen);
+        scrollButton = findViewById(R.id.button_scroll);
+        recentList = findViewById(R.id.recent_list);
+        recentEmpty = findViewById(R.id.recent_empty);
+
+        TextView brand = findViewById(R.id.brand);
+        SpannableStringBuilder name = new SpannableStringBuilder("RyuClick");
+        name.setSpan(new ForegroundColorSpan(getColor(R.color.text)), 0, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        name.setSpan(new ForegroundColorSpan(getColor(R.color.primary)), 3, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        brand.setText(name);
+
+        findViewById(R.id.nav_home).setOnClickListener(v -> showPage(Page.HOME));
+        findViewById(R.id.nav_touchpad).setOnClickListener(v -> showPage(Page.TOUCHPAD));
+        findViewById(R.id.button_scan).setOnClickListener(v -> startScan());
+        findViewById(R.id.button_code).setOnClickListener(v -> showCodeDialog());
+        findViewById(R.id.button_settings).setOnClickListener(v -> showSettings());
+        findViewById(R.id.button_back).setOnClickListener(v -> onBack());
+        findViewById(R.id.button_more).setOnClickListener(this::showMoreMenu);
+        fullscreenButton.setOnClickListener(v -> setFullscreen(!fullscreen));
+        precisionButton.setOnClickListener(v -> {
+            recognizer.setPrecision(!recognizer.isPrecision());
+            precisionButton.setActivated(recognizer.isPrecision());
+            precisionButton.setContentDescription(getString(R.string.precision)
+                    + (recognizer.isPrecision() ? ": activada" : ": desactivada"));
+        });
+        scrollButton.setOnClickListener(v -> {
+            recognizer.setScrollMode(!recognizer.isScrollMode());
+            scrollButton.setActivated(recognizer.isScrollMode());
+        });
+        bindHoldButton(findViewById(R.id.button_left), Button.LEFT);
+        bindHoldButton(findViewById(R.id.button_right), Button.RIGHT);
+        surface.setRecognizer(recognizer);
+    }
+
+    /** L y R funcionan como botones físicos: pulsar baja, soltar sube (permite arrastrar). */
+    private void bindHoldButton(View view, Button button) {
+        view.setOnTouchListener((v, e) -> {
+            if (!connected) {
+                return false;
+            }
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.setPressed(true);
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                    client.session().button(button, ButtonAction.DOWN);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.setPressed(false);
+                    client.session().button(button, ButtonAction.UP);
+                    return true;
+                default:
+                    return true;
+            }
+        });
+        // Solo para lectores de pantalla (el toque físico ya lo gestiona el listener de arriba y no
+        // llama a performClick, para no duplicar el clic): pulsar y soltar.
+        view.setOnClickListener(v -> {
+            if (connected) {
+                client.session().button(button, ButtonAction.DOWN);
+                client.session().button(button, ButtonAction.UP);
+            }
+        });
+    }
+
+    private void applyInsets() {
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top = fullscreen ? 0 : Insets.top(insets);
+            int bottom = fullscreen ? 0 : Insets.bottom(insets);
+            v.setPadding(0, top, 0, bottom);
+            return insets;
+        });
+    }
+
+    private void showPage(Page target) {
+        page = target;
+        pageHome.setVisibility(target == Page.HOME ? View.VISIBLE : View.GONE);
+        pageTouchpad.setVisibility(target == Page.TOUCHPAD ? View.VISIBLE : View.GONE);
+        int active = getColor(R.color.primary);
+        int idle = getColor(R.color.text_muted);
+        ((ImageView) findViewById(R.id.nav_home_icon)).setColorFilter(target == Page.HOME ? active : idle);
+        ((TextView) findViewById(R.id.nav_home_label)).setTextColor(target == Page.HOME ? active : idle);
+        ((TextView) findViewById(R.id.nav_home_label)).setTypeface(null,
+                target == Page.HOME ? Typeface.BOLD : Typeface.NORMAL);
+        ((ImageView) findViewById(R.id.nav_touchpad_icon)).setColorFilter(target == Page.TOUCHPAD ? active : idle);
+        ((TextView) findViewById(R.id.nav_touchpad_label)).setTextColor(target == Page.TOUCHPAD ? active : idle);
+        ((TextView) findViewById(R.id.nav_touchpad_label)).setTypeface(null,
+                target == Page.TOUCHPAD ? Typeface.BOLD : Typeface.NORMAL);
+        findViewById(R.id.nav_home).setSelected(target == Page.HOME);
+        findViewById(R.id.nav_touchpad).setSelected(target == Page.TOUCHPAD);
+        if (target == Page.HOME && fullscreen) {
+            setFullscreen(false);
+        }
+        updateKeepScreenOn();
+    }
+
+    /** Pantalla completa del diseño: sin barra inferior ni barras del sistema y controles compactos. */
+    private void setFullscreen(boolean enabled) {
+        fullscreen = enabled;
+        bottomNav.setVisibility(enabled ? View.GONE : View.VISIBLE);
+        fullscreenButton.setImageResource(enabled ? R.drawable.ic_fullscreen_exit : R.drawable.ic_fullscreen);
+        fullscreenButton.setContentDescription(getString(enabled ? R.string.exit_fullscreen : R.string.fullscreen));
+        int captions = enabled ? View.GONE : View.VISIBLE;
+        findViewById(R.id.caption_left).setVisibility(captions);
+        findViewById(R.id.caption_scroll).setVisibility(captions);
+        findViewById(R.id.caption_right).setVisibility(captions);
+        View controls = findViewById(R.id.controls);
+        controls.getLayoutParams().height = dp(enabled ? 62 : 88);
+        controls.requestLayout();
+        View title = findViewById(R.id.title_block);
+        ((LinearLayout) title).setGravity(enabled ? Gravity.CENTER_HORIZONTAL : Gravity.START);
+        pcNameView.setTextSize(enabled ? 20 : 24);
+
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                if (enabled) {
+                    controller.hide(WindowInsets.Type.systemBars());
+                    controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                } else {
+                    controller.show(WindowInsets.Type.systemBars());
+                }
+            }
+        }
+        root.requestApplyInsets();
+    }
+
+    private void updateKeepScreenOn() {
+        if (connected && page == Page.TOUCHPAD) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
+
+    // ---- Conexión ----
+
+    private void startScan() {
+        startActivityForResult(new Intent(this, ScanActivity.class), SCAN_REQUEST);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SCAN_REQUEST && resultCode == RESULT_OK && data != null) {
+            connectWithCode(data.getStringExtra(ScanActivity.EXTRA_TEXT));
+        }
+    }
+
+    private void showCodeDialog() {
+        EditText input = new EditText(this);
+        input.setHint(R.string.enter_code_hint);
+        input.setTextColor(getColor(R.color.text));
+        input.setHintTextColor(getColor(R.color.text_muted));
+        input.setBackgroundResource(R.drawable.bg_input);
+        input.setPadding(dp(14), dp(12), dp(14), dp(12));
+        input.setSingleLine(true);
+        // Sin autocorrección ni sugerencias: alterarían la clave del código.
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_URI
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        if (clipboard != null && clipboard.hasPrimaryClip()) {
+            ClipData clip = clipboard.getPrimaryClip();
+            if (clip != null && clip.getItemCount() > 0) {
+                CharSequence text = clip.getItemAt(0).getText();
+                if (text != null && text.toString().startsWith(PairingInfo.SCHEME + "://")) {
+                    input.setText(text);
+                }
+            }
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(dp(22), dp(8), dp(22), 0);
+        box.addView(input, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.enter_code)
+                .setView(box)
+                .setPositiveButton(R.string.connect,
+                        (d, w) -> connectWithCode(input.getText().toString().replaceAll("\\s+", "")))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void connectWithCode(String text) {
+        PairingInfo info;
+        try {
+            info = PairingInfo.parse(text);
+        } catch (IncompatibleVersionException e) {
+            showHomeStatus("La versión de RyuClick del PC no es compatible con esta app; actualiza ambas.", true);
+            return;
+        } catch (IllegalArgumentException e) {
+            showHomeStatus(capitalize(e.getMessage()) + ".", true);
+            return;
+        }
+        if (connecting || connected) {
+            client.disconnect();
+            try {
+                client.awaitIdle(1500);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 37
+                && checkSelfPermission(ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+            waitingForPermission = info;
+            requestPermissions(new String[] {ACCESS_LOCAL_NETWORK}, LOCAL_NETWORK_REQUEST);
+            return;
+        }
+        connect(info);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == LOCAL_NETWORK_REQUEST) {
+            PairingInfo info = waitingForPermission;
+            waitingForPermission = null;
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED && info != null) {
+                connect(info);
+            } else {
+                showHomeStatus(getString(R.string.local_network_denied), true);
+            }
+        }
+    }
+
+    private void connect(PairingInfo info) {
+        connecting = true;
+        pcHost = info.host();
+        showHomeStatus("Conectando con " + info.host() + "…", false);
+        client.connect(info);
+    }
+
+    private void showMoreMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add(0, 1, 0, R.string.disconnect).setEnabled(connected || connecting);
+        menu.getMenu().add(0, 2, 1, R.string.precision).setCheckable(true).setChecked(recognizer.isPrecision());
+        menu.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 1) {
+                client.disconnect();
+            } else if (item.getItemId() == 2) {
+                precisionButton.performClick();
+            }
+            return true;
+        });
+        menu.show();
+    }
+
+    // ---- Avisos del cliente (hilo de red) ----
+
+    @Override
+    public void onConnected(String name) {
+        runOnUiThread(() -> {
+            connecting = false;
+            connected = true;
+            pcName = name;
+            recents.recordConnection(name, pcHost == null ? "" : pcHost, System.currentTimeMillis());
+            hideHomeStatus();
+            renderRecents();
+            renderConnection();
+            statusText.setText("Conectado · — ms");
+            showPage(Page.TOUCHPAD);
+        });
+    }
+
+    @Override
+    public void onLatency(int millis) {
+        runOnUiThread(() -> {
+            if (connected) {
+                statusText.setText("Conectado · " + millis + " ms");
+            }
+        });
+    }
+
+    @Override
+    public void onClosed(String message, boolean byUser) {
+        runOnUiThread(() -> {
+            boolean wasConnected = connected;
+            connecting = false;
+            connected = false;
+            recognizer.cancel();
+            renderConnection();
+            if (byUser) {
+                hideHomeStatus();
+            } else {
+                showHomeStatus(capitalize(message) + ".", true);
+            }
+            if (wasConnected && page == Page.TOUCHPAD && !byUser) {
+                // Se queda en el touchpad mostrando "Sin conexión"; el aviso está en Inicio.
+                statusText.setText(capitalize(message));
+            }
+        });
+    }
+
+    private void renderConnection() {
+        surface.setConnected(connected);
+        statusDot.setBackgroundResource(connected ? R.drawable.dot_success : R.drawable.dot_muted);
+        pcNameView.setText(connected && pcName != null ? pcName : getString(R.string.not_connected));
+        if (!connected) {
+            statusText.setText("Desconectado");
+            if (fullscreen) {
+                setFullscreen(false);
+            }
+        }
+        float alpha = connected ? 1f : 0.45f;
+        findViewById(R.id.controls).setAlpha(alpha);
+        precisionButton.setAlpha(alpha);
+        updateKeepScreenOn();
+    }
+
+    private void showHomeStatus(String text, boolean error) {
+        homeStatus.setVisibility(View.VISIBLE);
+        homeStatus.setText(text);
+        homeStatus.setTextColor(getColor(error ? R.color.error : R.color.text_muted));
+    }
+
+    private void hideHomeStatus() {
+        homeStatus.setVisibility(View.GONE);
+    }
+
+    // ---- Recientes y ajustes ----
+
+    private void renderRecents() {
+        recentList.removeAllViews();
+        List<RecentDevices.Entry> entries = recents.list();
+        recentEmpty.setVisibility(entries.isEmpty() ? View.VISIBLE : View.GONE);
+        for (RecentDevices.Entry entry : entries) {
+            recentList.addView(recentItem(entry));
+        }
+    }
+
+    private View recentItem(RecentDevices.Entry entry) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackgroundResource(R.drawable.bg_card);
+        row.setPadding(dp(16), dp(12), dp(8), dp(12));
+        row.setClickable(true);
+        row.setFocusable(true);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowParams.bottomMargin = dp(10);
+        row.setLayoutParams(rowParams);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_monitor);
+        icon.setColorFilter(getColor(R.color.primary_hover));
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(dp(14), 0, 0, 0);
+        TextView name = new TextView(this);
+        name.setText(entry.name);
+        name.setTextColor(getColor(R.color.text));
+        name.setTextSize(17);
+        TextView detail = new TextView(this);
+        String when = DateUtils.isToday(entry.lastConnectedMs)
+                ? "Hoy"
+                : DateUtils.getRelativeTimeSpanString(entry.lastConnectedMs).toString();
+        detail.setText((entry.host.isEmpty() ? "" : entry.host + " · ") + "Última conexión: " + when);
+        detail.setTextColor(getColor(R.color.text_muted));
+        detail.setTextSize(13);
+        texts.addView(name);
+        texts.addView(detail);
+        row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        ImageButton star = new ImageButton(this);
+        star.setImageResource(R.drawable.ic_star);
+        star.setColorFilter(getColor(entry.favorite ? R.color.primary : R.color.text_muted));
+        star.setBackgroundResource(R.drawable.bg_icon_button);
+        star.setPadding(dp(10), dp(10), dp(10), dp(10));
+        star.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        star.setContentDescription(entry.favorite ? "Quitar de favoritos" : "Marcar como favorito");
+        star.setOnClickListener(v -> {
+            recents.toggleFavorite(entry.name);
+            renderRecents();
+        });
+        row.addView(star, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        row.setContentDescription(entry.name + ", " + detail.getText());
+        // Historial: reconectar exige un QR nuevo (RF-020).
+        row.setOnClickListener(v -> {
+            showHomeStatus("Para conectar con " + entry.name + ", escanea el código QR nuevo que muestra el PC.",
+                    false);
+            startScan();
+        });
+        return row;
+    }
+
+    private void showSettings() {
+        new AlertDialog.Builder(this)
+                .setTitle("RyuClick 0.1.0")
+                .setMessage("Your touch. Your control.\n\n"
+                        + "Controla tu PC por la red local, sin Internet ni nube. "
+                        + "La conexión va cifrada con DTLS y cada código QR sirve una sola vez.\n\n"
+                        + "El historial solo guarda nombre, IP y fecha; nunca claves.")
+                .setPositiveButton("Cerrar", null)
+                .setNeutralButton("Borrar historial", (d, w) -> {
+                    recents.clear();
+                    renderRecents();
+                })
+                .show();
+    }
+
+    // ---- Ciclo de vida ----
+
+    private void setupBackHandling() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBack);
+        }
+    }
+
+    /**
+     * Solo para Android 8 a 12 (API 26-32). Desde API 33 el gesto atrás llega por el
+     * OnBackInvokedCallback registrado en {@link #setupBackHandling()}.
+     */
+    @Override
+    @SuppressWarnings("deprecation")
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    public void onBackPressed() {
+        onBack();
+    }
+
+    /** Atrás: sale de pantalla completa, después vuelve a Inicio y por último cierra la app. */
+    private void onBack() {
+        if (fullscreen) {
+            setFullscreen(false);
+        } else if (page == Page.TOUCHPAD) {
+            showPage(Page.HOME);
+        } else {
+            moveTaskToBack(true);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // Nunca dejar un botón pulsado si la app pasa a segundo plano.
+        recognizer.cancel();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (isFinishing()) {
+            client.close();
+        }
+    }
+
+    // ---- Utilidades ----
+
+    private String phoneName() {
+        String name = Settings.Global.getString(getContentResolver(), Settings.Global.DEVICE_NAME);
+        if (name == null || name.isBlank()) {
+            name = Build.MODEL;
+        }
+        while (name.getBytes(StandardCharsets.UTF_8).length > ProtocolLimits.MAX_NAME_BYTES) {
+            name = name.substring(0, name.length() - 1);
+        }
+        return name.isBlank() ? "Teléfono" : name;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private static String capitalize(String text) {
+        return text == null || text.isEmpty() ? "" : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 }

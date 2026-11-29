@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#FF00AA</color>
+    <color name="primary_hover">#FF45D4</color>
+    <color name="secondary">#8000FF</color>
+    <color name="background">#0D0A12</color>
+    <color name="surface">#1B1523</color>
+    <color name="surface_dark">#150F1C</color>
+    <color name="border">#30243D</color>
+    <color name="text">#F8F5FF</color>
+    <color name="text_muted">#A99AB8</color>
+    <color name="success">#36D399</color>
+    <color name="error">#FF7A9C</color>
+</resources>

@@ -1,4 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">RyuClick</string>
+    <string name="home_title">Controla tu PC</string>
+    <string name="home_subtitle">Conéctate a un equipo en tu red local</string>
+    <string name="scan_qr">Escanear QR</string>
+    <string name="enter_code">Introducir código</string>
+    <string name="recent_devices">Dispositivos recientes</string>
+    <string name="no_recent">Aquí aparecerán los PC a los que te conectes.</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_touchpad">Touchpad</string>
+    <string name="click_left">Click izquierdo</string>
+    <string name="scroll">Scroll</string>
+    <string name="click_right">Click derecho</string>
+    <string name="precision">Precisión</string>
+    <string name="fullscreen">Pantalla completa</string>
+    <string name="exit_fullscreen">Salir de pantalla completa</string>
+    <string name="back">Volver</string>
+    <string name="more_options">Más opciones</string>
+    <string name="settings">Ajustes</string>
+    <string name="disconnect">Desconectar</string>
+    <string name="not_connected">Sin conexión</string>
+    <string name="not_connected_hint">Escanea el código QR que muestra RyuClick en tu PC.</string>
+    <string name="scan_title">Escanea el código del PC</string>
+    <string name="scan_hint">Abre RyuClick en tu PC y apunta la cámara al código QR.</string>
+    <string name="camera_denied">Sin permiso de cámara no se puede leer el QR. Puedes usar «Introducir código».</string>
+    <string name="local_network_denied">RyuClick necesita el permiso de dispositivos cercanos para hablar con tu PC en la red local.</string>
+    <string name="enter_code_hint">Pega el código copiado en el PC (ryuclick://…)</string>
+    <string name="connect">Conectar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="touch_surface">Superficie táctil</string>
 </resources>
