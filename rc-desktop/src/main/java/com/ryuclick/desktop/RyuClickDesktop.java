@@ -8,6 +8,8 @@ import com.ryuclick.desktop.session.ReceiverController;
 import com.ryuclick.desktop.session.SessionStats;
 import com.ryuclick.desktop.ui.MainView;
 import com.ryuclick.desktop.ui.MainWindow;
+import com.ryuclick.desktop.update.DesktopUpdates;
+import com.ryuclick.protocol.update.ReleaseInfo;
 import com.ryuclick.protocol.ProtocolLimits;
 import java.net.InetAddress;
 import java.net.SocketException;
@@ -41,6 +43,12 @@ public final class RyuClickDesktop {
         List<Candidate> candidates = findCandidates();
         AtomicReference<MainView> viewRef = new AtomicReference<>();
         AtomicReference<MainWindow> windowRef = new AtomicReference<>();
+        DesktopUpdates updates = new DesktopUpdates(VERSION, release -> SwingUtilities.invokeLater(() -> {
+            MainView view = viewRef.get();
+            if (view != null) {
+                view.showUpdate(release);
+            }
+        }));
 
         ReceiverController controller = new ReceiverController(
                 pcName,
@@ -77,7 +85,32 @@ public final class RyuClickDesktop {
             }
 
             @Override
+            public void openRelease(ReleaseInfo release) {
+                DesktopUpdates.openReleasePage(release);
+            }
+
+            @Override
+            public void dismissRelease(ReleaseInfo release) {
+                updates.dismiss(release);
+            }
+
+            @Override
+            public void checkUpdatesNow() {
+                updates.checkNow(found -> SwingUtilities.invokeLater(() -> {
+                    MainView v = viewRef.get();
+                    if (found.isPresent()) {
+                        v.showUpdate(found.get());
+                        v.showUpdateCheckResult("Hay una versión nueva: " + found.get().version()
+                                + ". Pulsa el aviso de la barra lateral.", false);
+                    } else {
+                        v.showUpdateCheckResult("Tienes la última versión (" + VERSION + ").", false);
+                    }
+                }), message -> SwingUtilities.invokeLater(() -> viewRef.get().showUpdateCheckResult(message, true)));
+            }
+
+            @Override
             public void exit() {
+                updates.close();
                 controller.close();
                 windowRef.get().dispose();
                 System.exit(0);
@@ -97,6 +130,8 @@ public final class RyuClickDesktop {
         window.setVisible(true);
         // Como en el diseño: al abrir, el receptor ya muestra un QR para vincular.
         controller.setAllowConnections(true);
+        // Revisa versiones nuevas en GitHub al menos una vez al día (sin Internet no hace nada).
+        updates.start();
     }
 
     /** Nombre visible del PC, recortado al límite del protocolo. */

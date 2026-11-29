@@ -44,6 +44,18 @@ class MainViewSnapshotTest {
         @Override
         public void exit() {
         }
+
+        @Override
+        public void openRelease(com.ryuclick.protocol.update.ReleaseInfo release) {
+        }
+
+        @Override
+        public void dismissRelease(com.ryuclick.protocol.update.ReleaseInfo release) {
+        }
+
+        @Override
+        public void checkUpdatesNow() {
+        }
     };
 
     @Test
@@ -82,6 +94,10 @@ class MainViewSnapshotTest {
                 "no se encontró una red local; conecta el PC al Wi-Fi o por cable"));
         save(view, "4-error");
 
+        view.showUpdate(new com.ryuclick.protocol.update.ReleaseInfo(
+                com.ryuclick.protocol.update.AppVersion.parse("0.2.0"), "RyuClick v0.2.0",
+                "https://github.com/AlejandroBast/RyuClick/releases/tag/v0.2.0"));
+        view.showUpdateCheckResult("Hay una versión nueva: 0.2.0", false);
         for (String page : new String[] {"Conexiones", "Configuración", "Acerca de"}) {
             view.show(page);
             save(view, "5-" + page.toLowerCase().replace(' ', '-').replace('ó', 'o'));

@@ -6,6 +6,7 @@ import static com.ryuclick.desktop.ui.HomePage.at;
 import com.ryuclick.desktop.network.LanAddressFinder.Candidate;
 import com.ryuclick.desktop.session.ReceiverController.Status;
 import com.ryuclick.desktop.session.SessionState;
+import com.ryuclick.protocol.update.ReleaseInfo;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.CardLayout;
@@ -40,6 +41,15 @@ public final class MainView extends JPanel {
         void minimize();
 
         void exit();
+
+        /** Abre la página de descarga de la versión nueva. */
+        void openRelease(ReleaseInfo release);
+
+        /** "Más tarde": no volver a avisar de esa versión. */
+        void dismissRelease(ReleaseInfo release);
+
+        /** Botón "Buscar actualizaciones" de Acerca de; el resultado llega por {@link #showUpdateCheckResult}. */
+        void checkUpdatesNow();
     }
 
     private static final int TITLE_HEIGHT = 70;
@@ -50,6 +60,8 @@ public final class MainView extends JPanel {
     private final Map<String, NavButton> nav = new LinkedHashMap<>();
     private final HomePage home;
     private final SecondaryPages.ConnectionsPage connections = new SecondaryPages.ConnectionsPage();
+    private final SecondaryPages.AboutPage about;
+    private final UpdateBadge updateBadge;
     private final String version;
     private SessionState lastState = SessionState.DISCONNECTED;
 
@@ -65,7 +77,8 @@ public final class MainView extends JPanel {
         pageHost.add(home, "Inicio");
         pageHost.add(connections, "Conexiones");
         pageHost.add(new SecondaryPages.SettingsPage(candidates, actions::setAdvertisedAddress), "Configuración");
-        pageHost.add(new SecondaryPages.AboutPage(version), "Acerca de");
+        about = new SecondaryPages.AboutPage(version, actions::checkUpdatesNow);
+        pageHost.add(about, "Acerca de");
         add(at(pageHost, SIDEBAR_WIDTH + 4, TITLE_HEIGHT + 2, 824, 480));
 
         String[][] items = {{"Inicio", "home"}, {"Conexiones", "monitor"}, {"Configuración", "settings"},
@@ -77,6 +90,8 @@ public final class MainView extends JPanel {
             add(at(button, 16, y, 158, 42));
             y += 50;
         }
+        updateBadge = new UpdateBadge(actions::openRelease, actions::dismissRelease);
+        add(at(updateBadge, 14, 462, 158, 48));
         add(at(new WindowButton(false, actions::minimize), 942, 16, 34, 30));
         add(at(new WindowButton(true, actions::exit), 980, 16, 34, 30));
         show("Inicio");
@@ -97,6 +112,16 @@ public final class MainView extends JPanel {
             connections.disconnected();
         }
         lastState = status.state();
+    }
+
+    /** Muestra el aviso de versión nueva en la barra lateral. Llamar en el hilo de Swing. */
+    public void showUpdate(ReleaseInfo release) {
+        updateBadge.show(release);
+    }
+
+    /** Resultado de "Buscar actualizaciones". Llamar en el hilo de Swing. */
+    public void showUpdateCheckResult(String message, boolean error) {
+        about.showCheckResult(message, error);
     }
 
     /** Refresca contadores y la cuenta atrás. Llamar en el hilo de Swing. */
