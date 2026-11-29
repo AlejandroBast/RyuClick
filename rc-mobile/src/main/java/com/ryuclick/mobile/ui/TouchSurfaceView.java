@@ -136,6 +136,11 @@ public final class TouchSurfaceView extends View {
         int index = e.getActionIndex();
         switch (action) {
             case MotionEvent.ACTION_DOWN:
+                // Sin esto Android agrupa los toques por fotograma (60 Hz); así llegan al ritmo del
+                // sensor táctil (120-240 Hz) y el cursor se mueve con pasos más finos.
+                requestUnbufferedDispatch(e);
+                recognizer.pointerDown(e.getPointerId(index), e.getX(index), e.getY(index), t);
+                break;
             case MotionEvent.ACTION_POINTER_DOWN:
                 recognizer.pointerDown(e.getPointerId(index), e.getX(index), e.getY(index), t);
                 break;

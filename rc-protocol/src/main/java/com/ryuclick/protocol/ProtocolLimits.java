@@ -18,8 +18,8 @@ public final class ProtocolLimits {
     /** Tiempo sin señal válida tras el que se cierra la sesión (RNF-007). */
     public static final int SESSION_TIMEOUT_MS = 2000;
 
-    /** Máximo de actualizaciones MOVE por segundo (RNF-003). */
-    public static final int MAX_MOVE_RATE_HZ = 60;
+    /** Máximo de actualizaciones MOVE por segundo (RNF-003: empezó en 60 y se subió tras medir saltos). */
+    public static final int MAX_MOVE_RATE_HZ = 120;
 
     private ProtocolLimits() {
     }

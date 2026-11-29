@@ -24,7 +24,7 @@ import java.util.List;
  *
  * <ul>
  *   <li>Los gestos suman a totales acumulados de la sesión; MOVE lleva los totales, como máximo a
- *       60 Hz, y así una actualización perdida se recupera con la siguiente (RF-014).
+ *       120 Hz, y así una actualización perdida se recupera con la siguiente (RF-014).
  *   <li>Cada cambio de botón lleva una secuencia propia y los totales del instante (RF-016); se reenvía
  *       cada 100 ms hasta recibir ACK o un STATE que lo confirme (RF-015).
  *   <li>STATE cada 500 ms; 2 s sin noticias del PC cierra la sesión (RF-017, RNF-007).
@@ -52,6 +52,8 @@ public final class PhoneSession {
 
     static final int MOVE_INTERVAL_MS = 1000 / ProtocolLimits.MAX_MOVE_RATE_HZ;
     static final int RETRANSMIT_MS = 100;
+    /** Espera máxima del hilo de red sin movimiento pendiente. */
+    static final int IDLE_WAIT_MS = 6;
     static final int BUTTON_DEADLINE_MS = ProtocolLimits.SESSION_TIMEOUT_MS;
 
     private enum Phase { WAITING_HELLO, CONNECTED, CLOSED }
@@ -232,11 +234,16 @@ public final class PhoneSession {
         if (phase != Phase.CONNECTED) {
             return 50;
         }
-        boolean moved = totalX != sentX || totalY != sentY || totalWheel != sentWheel;
-        if (moved || !pending.isEmpty()) {
+        if (!pending.isEmpty()) {
             return 4;
         }
-        return (int) Math.max(1, Math.min(20, nextStateAt - now));
+        boolean moved = totalX != sentX || totalY != sentY || totalWheel != sentWheel;
+        if (moved) {
+            return (int) Math.max(1, Math.min(MOVE_INTERVAL_MS, lastMoveAt + MOVE_INTERVAL_MS - now));
+        }
+        // El hilo de red solo se entera de un gesto nuevo al despertar: esperar poco para que el
+        // primer movimiento salga enseguida.
+        return (int) Math.max(1, Math.min(IDLE_WAIT_MS, nextStateAt - now));
     }
 
     private void confirm(int applied, long now, boolean fromAck) {

@@ -2,6 +2,7 @@ package com.ryuclick.desktop;
 
 import com.ryuclick.desktop.input.InputApplier;
 import com.ryuclick.desktop.input.SendInputMouse;
+import com.ryuclick.desktop.input.SmoothMouse;
 import com.ryuclick.desktop.network.LanAddressFinder;
 import com.ryuclick.desktop.network.LanAddressFinder.Candidate;
 import com.ryuclick.desktop.session.ReceiverController;
@@ -52,7 +53,7 @@ public final class RyuClickDesktop {
 
         ReceiverController controller = new ReceiverController(
                 pcName,
-                new InputApplier(SendInputMouse.createOrNoOp()),
+                new InputApplier(SmoothMouse.start(SendInputMouse.createOrNoOp())),
                 () -> addresses(findCandidates()),
                 ProtocolLimits.DEFAULT_PORT,
                 QR_TTL,

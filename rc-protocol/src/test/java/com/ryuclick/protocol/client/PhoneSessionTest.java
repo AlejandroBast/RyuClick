@@ -87,9 +87,9 @@ class PhoneSessionTest {
 
         session.addMotion(18, -4);
         session.addMotion(0, -1);
-        // Antes de 1/60 s no se envía otro MOVE.
-        assertTrue(only(session.tick(20), Move.class).isEmpty());
-        assertEquals(List.of(new Move(2, 30, -5, 0, 0)), only(session.tick(27), Move.class));
+        // Antes de 1/120 s no se envía otro MOVE.
+        assertTrue(only(session.tick(15), Move.class).isEmpty());
+        assertEquals(List.of(new Move(2, 30, -5, 0, 0)), only(session.tick(18), Move.class));
 
         // Sin cambios no hay MOVE.
         assertTrue(only(session.tick(60), Move.class).isEmpty());
