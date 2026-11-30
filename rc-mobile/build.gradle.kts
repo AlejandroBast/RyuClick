@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -10,8 +12,30 @@ android {
         applicationId = "com.ryuclick.mobile"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 120
+        versionName = "1.2.0"
+    }
+
+    // Llave de release fuera del repositorio (nunca se sube). Todas las versiones publicadas deben
+    // firmarse con la misma llave o Android no instalará la actualización encima.
+    val signingFile = file(
+        System.getenv("RYUCLICK_SIGNING") ?: "${System.getProperty("user.home")}/.ryuclick/signing.properties")
+    if (signingFile.exists()) {
+        val props = Properties()
+        signingFile.inputStream().use { props.load(it) }
+        signingConfigs {
+            create("release") {
+                storeFile = file(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
+        buildTypes {
+            getByName("release") {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     packaging {

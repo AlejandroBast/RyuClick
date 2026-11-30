@@ -5,7 +5,7 @@
 RyuClick transforma la pantalla táctil de un teléfono en un touchpad inalámbrico para controlar el cursor de un computador en tiempo real mediante una red local. No requiere conexión a Internet, servidores externos ni servicios en la nube.
 
 ## Estado
-En desarrollo: MVP para Android y Windows. Aún no hay código funcional.
+Versión 1.2.0: MVP para Android y Windows. Descargas en [Releases](https://github.com/AlejandroBast/RyuClick/releases).
 
 ## Estructura
 
@@ -35,8 +35,16 @@ El receptor y la app móvil consultan una vez al día la última **Release** de 
 
 Para publicar una versión:
 
-1. Subir `VERSION` en `rc-desktop/.../RyuClickDesktop.java` y `versionName`/`versionCode` en `rc-mobile/build.gradle.kts`.
-2. Crear en GitHub una Release con etiqueta `vX.Y.Z` (por ejemplo `v0.2.0`) y adjuntar el instalador y el APK.
+1. Subir `VERSION` en `rc-desktop/.../RyuClickDesktop.java` y `versionName`/`versionCode` en `rc-mobile/build.gradle.kts` (`versionCode` siempre mayor que el anterior).
+2. Generar los archivos:
+   ```powershell
+   .\packaging\windows\build-exe.ps1             # rc-desktop\build\exe\RyuClick-X.Y.Z.exe
+   .\gradlew.bat :rc-mobile:assembleRelease      # rc-mobile\build\outputs\apk\release\rc-mobile-release.apk
+   ```
+   El APK se firma con la llave de `%USERPROFILE%\.ryuclick\` (o la ruta de `RYUCLICK_SIGNING`). **Siempre la misma llave**: con otra, Android no instala la actualización encima. Esa carpeta no está en el repositorio: guarda una copia de seguridad.
+3. Crear en GitHub una Release con etiqueta `vX.Y.Z` (por ejemplo `v1.3.0`) y adjuntar el `.exe` y el APK.
+
+El `.exe` es un solo archivo con Java incluido: la primera vez se descomprime en `%LOCALAPPDATA%\RyuClick\X.Y.Z` y borra las versiones anteriores.
 
 Los borradores y las preversiones no generan aviso.
 
