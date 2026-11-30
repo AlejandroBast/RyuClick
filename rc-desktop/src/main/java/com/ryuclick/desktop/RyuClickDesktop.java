@@ -26,7 +26,7 @@ import javax.swing.Timer;
 /** Punto de entrada del receptor Windows. */
 public final class RyuClickDesktop {
 
-    public static final String VERSION = "1.2.0";
+    public static final String VERSION = "1.3.0";
 
     /** Duración de cada código QR (provisional, SRS §5.5). */
     static final Duration QR_TTL = Duration.ofMinutes(2);

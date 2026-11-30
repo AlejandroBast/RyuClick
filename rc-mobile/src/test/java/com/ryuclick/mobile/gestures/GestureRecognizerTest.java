@@ -179,6 +179,49 @@ class GestureRecognizerTest {
     }
 
     @Test
+    void laSensibilidadEscalaElRecorrido() {
+        swipe(0, 0, 0, 100, 0, 0, 10);
+        int normal = movedX;
+
+        movedX = 0;
+        g.setSensitivity(2f);
+        swipe(0, 0, 0, 100, 0, 1000, 10);
+        assertEquals(normal * 2, movedX, 1);
+
+        movedX = 0;
+        g.setSensitivity(0.5f);
+        swipe(0, 0, 0, 100, 0, 2000, 10);
+        assertEquals(normal / 2, movedX, 1);
+    }
+
+    @Test
+    void laSensibilidadNoCambiaElScrollYTieneLimites() {
+        g.setSensitivity(3f);
+        g.pointerDown(0, 0, 100, 0);
+        g.pointerDown(1, 40, 100, 5);
+        for (int i = 1; i <= 6; i++) {
+            g.pointerMove(0, 0, 100 - 10 * i, 10L * i);
+            g.pointerMove(1, 40, 100 - 10 * i, 10L * i);
+        }
+        int conSensibilidad = wheel;
+
+        GestureRecognizerTest other = new GestureRecognizerTest();
+        other.setUp();
+        other.g.pointerDown(0, 0, 100, 0);
+        other.g.pointerDown(1, 40, 100, 5);
+        for (int i = 1; i <= 6; i++) {
+            other.g.pointerMove(0, 0, 100 - 10 * i, 10L * i);
+            other.g.pointerMove(1, 40, 100 - 10 * i, 10L * i);
+        }
+        assertEquals(other.wheel, conSensibilidad, "el scroll no depende de la sensibilidad");
+
+        g.setSensitivity(100f);
+        assertEquals(GestureRecognizer.MAX_SENSITIVITY, g.getSensitivity());
+        g.setSensitivity(0f);
+        assertEquals(GestureRecognizer.MIN_SENSITIVITY, g.getSensitivity());
+    }
+
+    @Test
     void modoScrollDeUnDedo() {
         g.setScrollMode(true);
         swipe(0, 100, 300, 0, -100, 0, 10);

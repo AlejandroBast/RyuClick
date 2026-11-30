@@ -31,6 +31,7 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
@@ -131,6 +132,7 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
                 client.session().button(button, action);
             }
         }, density);
+        recognizer.setSensitivity(loadSensitivityPercent() / 100f);
 
         bindViews();
         setupUpdates();
@@ -392,15 +394,139 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
         PopupMenu menu = new PopupMenu(this, anchor);
         menu.getMenu().add(0, 1, 0, R.string.disconnect).setEnabled(connected || connecting);
         menu.getMenu().add(0, 2, 1, R.string.precision).setCheckable(true).setChecked(recognizer.isPrecision());
+        menu.getMenu().add(0, 3, 2, R.string.sensitivity_menu);
         menu.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 1) {
                 client.disconnect();
             } else if (item.getItemId() == 2) {
                 precisionButton.performClick();
+            } else if (item.getItemId() == 3) {
+                showSensitivity();
             }
             return true;
         });
         menu.show();
+    }
+
+    // ---- Sensibilidad del cursor ----
+
+    static final int SENSITIVITY_MIN_PCT = 25;
+    static final int SENSITIVITY_MAX_PCT = 300;
+    static final int SENSITIVITY_STEP_PCT = 5;
+    private static final String TOUCHPAD_PREFS = "touchpad";
+    private static final String KEY_SENSITIVITY = "sensitivity_pct";
+
+    private int loadSensitivityPercent() {
+        int pct = getSharedPreferences(TOUCHPAD_PREFS, MODE_PRIVATE).getInt(KEY_SENSITIVITY, 100);
+        return Math.max(SENSITIVITY_MIN_PCT, Math.min(SENSITIVITY_MAX_PCT, pct));
+    }
+
+    /** Barra de 25 % a 300 % con botones − / + . Se aplica al instante y se guarda para la próxima vez. */
+    private void showSensitivity() {
+        float dp = getResources().getDisplayMetrics().density;
+        int pad = (int) (20 * dp);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, (int) (8 * dp), pad, 0);
+
+        LinearLayout ends = new LinearLayout(this);
+        TextView slow = new TextView(this);
+        slow.setText(R.string.sensitivity_slow);
+        slow.setTextColor(getColor(R.color.text_muted));
+        TextView fast = new TextView(this);
+        fast.setText(R.string.sensitivity_fast);
+        fast.setTextColor(getColor(R.color.text_muted));
+        fast.setGravity(Gravity.END);
+        ends.addView(slow, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        ends.addView(fast, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        root.addView(ends);
+
+        SeekBar bar = new SeekBar(this);
+        bar.setMax((SENSITIVITY_MAX_PCT - SENSITIVITY_MIN_PCT) / SENSITIVITY_STEP_PCT);
+        bar.setContentDescription(getString(R.string.sensitivity));
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        barParams.topMargin = (int) (6 * dp);
+        barParams.bottomMargin = (int) (10 * dp);
+        root.addView(bar, barParams);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        android.widget.Button minus = new android.widget.Button(this);
+        minus.setText("−");
+        minus.setContentDescription(getString(R.string.sensitivity_less));
+        TextView value = new TextView(this);
+        value.setTextColor(getColor(R.color.text));
+        value.setTextSize(22);
+        value.setTypeface(Typeface.DEFAULT_BOLD);
+        value.setGravity(Gravity.CENTER);
+        value.setMinWidth((int) (96 * dp));
+        android.widget.Button plus = new android.widget.Button(this);
+        plus.setText("+");
+        plus.setContentDescription(getString(R.string.sensitivity_more));
+        styleStepButton(minus, dp);
+        styleStepButton(plus, dp);
+        LinearLayout.LayoutParams step = new LinearLayout.LayoutParams((int) (64 * dp), (int) (48 * dp));
+        row.addView(minus, step);
+        row.addView(value);
+        row.addView(plus, step);
+        root.addView(row);
+
+        Runnable[] apply = new Runnable[1];
+        apply[0] = () -> {
+            int pct = SENSITIVITY_MIN_PCT + bar.getProgress() * SENSITIVITY_STEP_PCT;
+            value.setText(getString(R.string.sensitivity_value, pct));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                bar.setStateDescription(getString(R.string.sensitivity_value, pct));
+            }
+            minus.setEnabled(pct > SENSITIVITY_MIN_PCT);
+            plus.setEnabled(pct < SENSITIVITY_MAX_PCT);
+            recognizer.setSensitivity(pct / 100f);
+            getSharedPreferences(TOUCHPAD_PREFS, MODE_PRIVATE).edit().putInt(KEY_SENSITIVITY, pct).apply();
+        };
+        bar.setProgress((loadSensitivityPercent() - SENSITIVITY_MIN_PCT) / SENSITIVITY_STEP_PCT);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                apply[0].run();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+        minus.setOnClickListener(v -> bar.setProgress(bar.getProgress() - 1));
+        plus.setOnClickListener(v -> bar.setProgress(bar.getProgress() + 1));
+        apply[0].run();
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.sensitivity)
+                .setView(root)
+                .setPositiveButton(R.string.done, null)
+                .setNeutralButton(R.string.sensitivity_reset, null)
+                .create();
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(
+                v -> bar.setProgress((100 - SENSITIVITY_MIN_PCT) / SENSITIVITY_STEP_PCT)));
+        dialog.show();
+    }
+
+    /** Botón − / + con el borde neón del diseño. */
+    private void styleStepButton(android.widget.Button button, float dp) {
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setColor(getColor(R.color.surface_dark));
+        shape.setCornerRadius(14 * dp);
+        shape.setStroke((int) (1.5f * dp), getColor(R.color.primary));
+        button.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x40FF00AA), shape, null));
+        button.setTextColor(getColor(R.color.primary_hover));
+        button.setTextSize(24);
+        button.setPadding(0, 0, 0, 0);
+        button.setStateListAnimator(null);
     }
 
     // ---- Avisos del cliente (hilo de red) ----

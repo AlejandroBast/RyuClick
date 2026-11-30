@@ -18,6 +18,15 @@
     <string name="back">Volver</string>
     <string name="more_options">Más opciones</string>
     <string name="settings">Ajustes</string>
+    <string name="sensitivity">Sensibilidad</string>
+    <string name="sensitivity_menu">Sensibilidad…</string>
+    <string name="sensitivity_slow">Lento</string>
+    <string name="sensitivity_fast">Rápido</string>
+    <string name="sensitivity_value">%1$d %%</string>
+    <string name="sensitivity_less">Menos sensibilidad</string>
+    <string name="sensitivity_more">Más sensibilidad</string>
+    <string name="sensitivity_reset">Restablecer</string>
+    <string name="done">Listo</string>
     <string name="disconnect">Desconectar</string>
     <string name="not_connected">Sin conexión</string>
     <string name="not_connected_hint">Escanea el código QR que muestra RyuClick en tu PC.</string>

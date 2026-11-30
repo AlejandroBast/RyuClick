@@ -45,6 +45,9 @@ public final class GestureRecognizer {
     static final float GAIN = 2.4f;
     /** Factor del modo precisión. */
     static final float PRECISION_FACTOR = 0.35f;
+    /** Límites de la sensibilidad elegida por el usuario (1 = normal). */
+    public static final float MIN_SENSITIVITY = 0.25f;
+    public static final float MAX_SENSITIVITY = 3f;
     /** Unidades de rueda por dp de desplazamiento de los dos dedos (~30 dp por muesca). */
     static final float WHEEL_PER_DP = 4f;
 
@@ -56,6 +59,7 @@ public final class GestureRecognizer {
 
     private Mode mode = Mode.IDLE;
     private boolean precision;
+    private float sensitivity = 1f;
     private boolean scrollMode;
 
     private long downAt;
@@ -83,6 +87,18 @@ public final class GestureRecognizer {
 
     public boolean isPrecision() {
         return precision;
+    }
+
+    /**
+     * Multiplicador de la velocidad del cursor elegido por el usuario (1 = normal). Se combina con
+     * el modo precisión y no afecta al desplazamiento con dos dedos.
+     */
+    public void setSensitivity(float value) {
+        sensitivity = Math.max(MIN_SENSITIVITY, Math.min(MAX_SENSITIVITY, value));
+    }
+
+    public float getSensitivity() {
+        return sensitivity;
     }
 
     /** Modo "Scroll" del botón inferior: un dedo desplaza en vez de mover el cursor. */
@@ -226,7 +242,7 @@ public final class GestureRecognizer {
     }
 
     private void moveCursor(float dxPx, float dyPx) {
-        float factor = GAIN * (precision ? PRECISION_FACTOR : 1f) / density;
+        float factor = GAIN * sensitivity * (precision ? PRECISION_FACTOR : 1f) / density;
         residualX += dxPx * factor;
         residualY += dyPx * factor;
         int ix = (int) residualX;
