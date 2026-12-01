@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Lectura del QR del PC. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Textura de vibración del touchpad. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <uses-feature
         android:name="android.hardware.camera.any"

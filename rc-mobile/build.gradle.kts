@@ -12,8 +12,8 @@ android {
         applicationId = "com.ryuclick.mobile"
         minSdk = 26
         targetSdk = 37
-        versionCode = 130
-        versionName = "1.3.0"
+        versionCode = 140
+        versionName = "1.4.0"
     }
 
     // Llave de release fuera del repositorio (nunca se sube). Todas las versiones publicadas deben

@@ -49,10 +49,11 @@ $w.Write($png); $w.Flush()
 $icoPath = Join-Path $out 'ryuclick.ico'
 [System.IO.File]::WriteAllBytes($icoPath, $ico.ToArray())
 
+$build = (Get-FileHash $zip -Algorithm SHA256).Hash.Substring(0, 12).ToLowerInvariant()
 $versionCs = Join-Path $out 'AppInfo.cs'
 Set-Content $versionCs "[assembly: System.Reflection.AssemblyVersion(`"$version.0`")]
 [assembly: System.Reflection.AssemblyFileVersion(`"$version.0`")]
-static class AppInfo { public const string Version = `"$version`"; }" -Encoding UTF8
+static class AppInfo { public const string Version = `"$version`"; public const string Build = `"$build`"; }" -Encoding UTF8
 
 $fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $exe = Join-Path $out "RyuClick-$version.exe"

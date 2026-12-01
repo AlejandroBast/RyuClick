@@ -3,6 +3,7 @@ package com.ryuclick.desktop;
 import com.ryuclick.desktop.input.InputApplier;
 import com.ryuclick.desktop.input.SendInputMouse;
 import com.ryuclick.desktop.input.SmoothMouse;
+import com.ryuclick.desktop.network.FirewallMonitor;
 import com.ryuclick.desktop.network.LanAddressFinder;
 import com.ryuclick.desktop.network.LanAddressFinder.Candidate;
 import com.ryuclick.desktop.session.ReceiverController;
@@ -26,7 +27,7 @@ import javax.swing.Timer;
 /** Punto de entrada del receptor Windows. */
 public final class RyuClickDesktop {
 
-    public static final String VERSION = "1.3.0";
+    public static final String VERSION = "1.4.0";
 
     /** Duración de cada código QR (provisional, SRS §5.5). */
     static final Duration QR_TTL = Duration.ofMinutes(2);
@@ -61,6 +62,14 @@ public final class RyuClickDesktop {
                     MainView view = viewRef.get();
                     if (view != null) {
                         view.apply(status);
+                    }
+                }));
+
+        java.util.Optional<FirewallMonitor> firewall = FirewallMonitor.forThisProcess(
+                (blocked, working) -> SwingUtilities.invokeLater(() -> {
+                    MainView v = viewRef.get();
+                    if (v != null) {
+                        v.showFirewall(blocked, working);
                     }
                 }));
 
@@ -110,7 +119,13 @@ public final class RyuClickDesktop {
             }
 
             @Override
+            public void allowFirewall() {
+                firewall.ifPresent(FirewallMonitor::allow);
+            }
+
+            @Override
             public void exit() {
+                firewall.ifPresent(FirewallMonitor::close);
                 updates.close();
                 controller.close();
                 windowRef.get().dispose();
@@ -120,6 +135,16 @@ public final class RyuClickDesktop {
         viewRef.set(view);
         MainWindow window = new MainWindow(view);
         windowRef.set(window);
+        // Cerrar desde la barra de tareas o al actualizar: salir avisando al teléfono.
+        window.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                MainView v = viewRef.get();
+                if (v != null) {
+                    v.requestExit();
+                }
+            }
+        });
 
         SessionStats stats = controller.stats();
         new Timer(1000, e -> {
@@ -133,6 +158,8 @@ public final class RyuClickDesktop {
         controller.setAllowConnections(true);
         // Revisa versiones nuevas en GitHub al menos una vez al día (sin Internet no hace nada).
         updates.start();
+        // Avisa si el firewall de Windows no deja entrar al teléfono.
+        firewall.ifPresent(FirewallMonitor::start);
     }
 
     /** Nombre visible del PC, recortado al límite del protocolo. */

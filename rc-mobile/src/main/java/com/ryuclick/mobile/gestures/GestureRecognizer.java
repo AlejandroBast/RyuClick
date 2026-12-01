@@ -23,6 +23,16 @@ import java.util.Map;
  */
 public final class GestureRecognizer {
 
+    /** Sensaciones táctiles que acompañan a los gestos (las convierte en vibración la interfaz). */
+    public enum Feedback {
+        /** Grano fino mientras el dedo mueve el cursor: uno cada {@link #TEXTURE_STEP_DP} de recorrido. */
+        TEXTURE,
+        /** Una muesca de rueda en el desplazamiento con dos dedos. */
+        NOTCH,
+        /** Clic izquierdo, derecho o inicio de arrastre. */
+        CLICK
+    }
+
     /** Destino de las acciones reconocidas. */
     public interface Output {
         void move(int dx, int dy);
@@ -31,6 +41,10 @@ public final class GestureRecognizer {
         void wheel(int delta);
 
         void button(Button button, ButtonAction action);
+
+        /** Sensación táctil para el gesto; por defecto no hace nada. */
+        default void feedback(Feedback kind) {
+        }
     }
 
     /** Duración máxima de un toque (ms). Umbral inicial, a calibrar en dispositivos reales. */
@@ -48,6 +62,10 @@ public final class GestureRecognizer {
     /** Límites de la sensibilidad elegida por el usuario (1 = normal). */
     public static final float MIN_SENSITIVITY = 0.25f;
     public static final float MAX_SENSITIVITY = 3f;
+    /** Recorrido del dedo (dp) entre dos toques de textura: ~1 mm. */
+    static final float TEXTURE_STEP_DP = 7f;
+    /** Unidades de rueda de una muesca. */
+    static final int NOTCH_UNITS = 120;
     /** Unidades de rueda por dp de desplazamiento de los dos dedos (~30 dp por muesca). */
     static final float WHEEL_PER_DP = 4f;
 
@@ -73,6 +91,8 @@ public final class GestureRecognizer {
     private float residualX;
     private float residualY;
     private float residualWheel;
+    private float textureTravelDp;
+    private int notchUnits;
 
     /** @param density píxeles por dp de la pantalla del teléfono */
     public GestureRecognizer(Output out, float density) {
@@ -119,9 +139,12 @@ public final class GestureRecognizer {
             downY = y;
             moved = false;
             residualX = residualY = residualWheel = 0;
+            textureTravelDp = 0;
+            notchUnits = 0;
             if (t - lastTapUpAt <= DOUBLE_TAP_MS && !scrollMode) {
                 // Segundo toque de un doble toque: se pulsa ya; si se mantiene es arrastre.
                 out.button(Button.LEFT, ButtonAction.DOWN);
+                out.feedback(Feedback.CLICK);
                 mode = Mode.DRAG;
             } else {
                 mode = Mode.ONE;
@@ -196,6 +219,7 @@ public final class GestureRecognizer {
                     if (!moved && t - downAt <= TAP_MAX_MS) {
                         out.button(Button.LEFT, ButtonAction.DOWN);
                         out.button(Button.LEFT, ButtonAction.UP);
+                        out.feedback(Feedback.CLICK);
                         lastTapUpAt = t;
                     } else {
                         lastTapUpAt = Long.MIN_VALUE / 2;
@@ -215,6 +239,7 @@ public final class GestureRecognizer {
                 if (t - downAt <= TWO_FINGER_TAP_MS) {
                     out.button(Button.RIGHT, ButtonAction.DOWN);
                     out.button(Button.RIGHT, ButtonAction.UP);
+                    out.feedback(Feedback.CLICK);
                 }
                 mode = remaining == 0 ? Mode.IDLE : Mode.ENDING;
                 break;
@@ -242,6 +267,12 @@ public final class GestureRecognizer {
     }
 
     private void moveCursor(float dxPx, float dyPx) {
+        // La textura sigue al dedo, no al cursor: se siente igual con cualquier sensibilidad.
+        textureTravelDp += (float) Math.hypot(dxPx, dyPx) / density;
+        if (textureTravelDp >= TEXTURE_STEP_DP) {
+            textureTravelDp %= TEXTURE_STEP_DP;
+            out.feedback(Feedback.TEXTURE);
+        }
         float factor = GAIN * sensitivity * (precision ? PRECISION_FACTOR : 1f) / density;
         residualX += dxPx * factor;
         residualY += dyPx * factor;
@@ -261,6 +292,11 @@ public final class GestureRecognizer {
         if (units != 0) {
             residualWheel -= units;
             out.wheel(units);
+            notchUnits += units;
+            if (Math.abs(notchUnits) >= NOTCH_UNITS) {
+                notchUnits %= NOTCH_UNITS;
+                out.feedback(Feedback.NOTCH);
+            }
         }
     }
 

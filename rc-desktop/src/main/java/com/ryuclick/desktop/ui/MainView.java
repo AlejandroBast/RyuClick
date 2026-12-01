@@ -50,6 +50,9 @@ public final class MainView extends JPanel {
 
         /** Botón "Buscar actualizaciones" de Acerca de; el resultado llega por {@link #showUpdateCheckResult}. */
         void checkUpdatesNow();
+
+        /** Aviso del firewall: crear el permiso (Windows pide confirmar). */
+        void allowFirewall();
     }
 
     private static final int TITLE_HEIGHT = 70;
@@ -62,12 +65,15 @@ public final class MainView extends JPanel {
     private final SecondaryPages.ConnectionsPage connections = new SecondaryPages.ConnectionsPage();
     private final SecondaryPages.AboutPage about;
     private final UpdateBadge updateBadge;
+    private final FirewallBadge firewallBadge;
     private final String version;
+    private final Actions actions;
     private SessionState lastState = SessionState.DISCONNECTED;
 
     public MainView(String pcName, String version, List<Candidate> candidates, Actions actions) {
         super(null);
         this.version = version;
+        this.actions = actions;
         setPreferredSize(new java.awt.Dimension(Theme.WINDOW_WIDTH, Theme.WINDOW_HEIGHT));
         setSize(Theme.WINDOW_WIDTH, Theme.WINDOW_HEIGHT);
         setBackground(Theme.BACKGROUND);
@@ -92,9 +98,16 @@ public final class MainView extends JPanel {
         }
         updateBadge = new UpdateBadge(actions::openRelease, actions::dismissRelease);
         add(at(updateBadge, 14, 462, 158, 48));
+        firewallBadge = new FirewallBadge(actions::allowFirewall);
+        add(at(firewallBadge, 14, 406, 158, 48));
         add(at(new WindowButton(false, actions::minimize), 942, 16, 34, 30));
         add(at(new WindowButton(true, actions::exit), 980, 16, 34, 30));
         show("Inicio");
+    }
+
+    /** Cierra la aplicación como el botón × de la ventana. */
+    public void requestExit() {
+        actions.exit();
     }
 
     /** Muestra una página de la barra lateral. */
@@ -117,6 +130,14 @@ public final class MainView extends JPanel {
     /** Muestra el aviso de versión nueva en la barra lateral. Llamar en el hilo de Swing. */
     public void showUpdate(ReleaseInfo release) {
         updateBadge.show(release);
+    }
+
+    /**
+     * Estado del firewall: tipos de red sin permiso (vacío oculta el aviso) y si se espera la
+     * confirmación de Windows. Llamar en el hilo de Swing.
+     */
+    public void showFirewall(java.util.Set<String> blocked, boolean working) {
+        firewallBadge.show(blocked, working);
     }
 
     /** Resultado de "Buscar actualizaciones". Llamar en el hilo de Swing. */

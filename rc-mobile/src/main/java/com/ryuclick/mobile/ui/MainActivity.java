@@ -84,6 +84,7 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
         }
     };
     private GestureRecognizer recognizer;
+    private Haptics haptics;
     private RecentDevices recents;
 
     private Page page = Page.HOME;
@@ -116,6 +117,8 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
         recents = new RecentDevices(this);
         client = new PhoneClient(phoneName(), this);
         float density = getResources().getDisplayMetrics().density;
+        haptics = new Haptics(this);
+        haptics.setEnabled(getSharedPreferences(TOUCHPAD_PREFS, MODE_PRIVATE).getBoolean(KEY_VIBRATION, true));
         recognizer = new GestureRecognizer(new GestureRecognizer.Output() {
             @Override
             public void move(int dx, int dy) {
@@ -130,6 +133,11 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
             @Override
             public void button(Button button, ButtonAction action) {
                 client.session().button(button, action);
+            }
+
+            @Override
+            public void feedback(GestureRecognizer.Feedback kind) {
+                haptics.play(kind);
             }
         }, density);
         recognizer.setSensitivity(loadSensitivityPercent() / 100f);
@@ -199,7 +207,7 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     v.setPressed(true);
-                    v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                    haptics.play(GestureRecognizer.Feedback.CLICK);
                     client.session().button(button, ButtonAction.DOWN);
                     return true;
                 case MotionEvent.ACTION_UP:
@@ -395,6 +403,9 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
         menu.getMenu().add(0, 1, 0, R.string.disconnect).setEnabled(connected || connecting);
         menu.getMenu().add(0, 2, 1, R.string.precision).setCheckable(true).setChecked(recognizer.isPrecision());
         menu.getMenu().add(0, 3, 2, R.string.sensitivity_menu);
+        if (haptics.isAvailable()) {
+            menu.getMenu().add(0, 4, 3, R.string.vibration).setCheckable(true).setChecked(haptics.isEnabled());
+        }
         menu.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 1) {
                 client.disconnect();
@@ -402,6 +413,13 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
                 precisionButton.performClick();
             } else if (item.getItemId() == 3) {
                 showSensitivity();
+            } else if (item.getItemId() == 4) {
+                haptics.setEnabled(!haptics.isEnabled());
+                getSharedPreferences(TOUCHPAD_PREFS, MODE_PRIVATE).edit()
+                        .putBoolean(KEY_VIBRATION, haptics.isEnabled()).apply();
+                if (haptics.isEnabled()) {
+                    haptics.play(GestureRecognizer.Feedback.CLICK);
+                }
             }
             return true;
         });
@@ -415,6 +433,7 @@ public final class MainActivity extends Activity implements PhoneSession.Listene
     static final int SENSITIVITY_STEP_PCT = 5;
     private static final String TOUCHPAD_PREFS = "touchpad";
     private static final String KEY_SENSITIVITY = "sensitivity_pct";
+    private static final String KEY_VIBRATION = "vibration";
 
     private int loadSensitivityPercent() {
         int pct = getSharedPreferences(TOUCHPAD_PREFS, MODE_PRIVATE).getInt(KEY_SENSITIVITY, 100);

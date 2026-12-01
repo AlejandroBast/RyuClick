@@ -27,6 +27,7 @@
     <string name="sensitivity_more">Más sensibilidad</string>
     <string name="sensitivity_reset">Restablecer</string>
     <string name="done">Listo</string>
+    <string name="vibration">Vibración</string>
     <string name="disconnect">Desconectar</string>
     <string name="not_connected">Sin conexión</string>
     <string name="not_connected_hint">Escanea el código QR que muestra RyuClick en tu PC.</string>

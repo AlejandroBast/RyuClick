@@ -19,6 +19,7 @@ class GestureRecognizerTest {
     private int movedX;
     private int movedY;
     private int wheel;
+    private final List<GestureRecognizer.Feedback> felt = new ArrayList<>();
     private GestureRecognizer g;
 
     @BeforeEach
@@ -39,7 +40,16 @@ class GestureRecognizerTest {
             public void button(Button button, ButtonAction action) {
                 out.add(button + "_" + action);
             }
+
+            @Override
+            public void feedback(GestureRecognizer.Feedback kind) {
+                felt.add(kind);
+            }
         }, DENSITY);
+    }
+
+    private long count(GestureRecognizer.Feedback kind) {
+        return felt.stream().filter(k -> k == kind).count();
     }
 
     private void tap(float x, float y, long t) {
@@ -219,6 +229,52 @@ class GestureRecognizerTest {
         assertEquals(GestureRecognizer.MAX_SENSITIVITY, g.getSensitivity());
         g.setSensitivity(0f);
         assertEquals(GestureRecognizer.MIN_SENSITIVITY, g.getSensitivity());
+    }
+
+    @Test
+    void deslizarDaTexturaSegunElRecorridoDelDedo() {
+        swipe(0, 0, 0, 70, 0, 0, 35);
+        assertEquals((70 - GestureRecognizer.SLOP_DP) / GestureRecognizer.TEXTURE_STEP_DP, count(GestureRecognizer.Feedback.TEXTURE), 1);
+        assertEquals(0, count(GestureRecognizer.Feedback.CLICK), "deslizar no es clic");
+
+        felt.clear();
+        g.setSensitivity(3f);
+        swipe(0, 0, 0, 70, 0, 1000, 35);
+        assertEquals((70 - GestureRecognizer.SLOP_DP) / GestureRecognizer.TEXTURE_STEP_DP, count(GestureRecognizer.Feedback.TEXTURE), 1,
+                "la textura sigue al dedo, no a la sensibilidad");
+    }
+
+    @Test
+    void unMovimientoMinimoNoVibra() {
+        swipe(0, 0, 0, 3, 0, 0, 3);
+        assertEquals(0, count(GestureRecognizer.Feedback.TEXTURE));
+    }
+
+    @Test
+    void losClicsSeSientenUnaVezCadaUno() {
+        tap(10, 10, 0);
+        assertEquals(1, count(GestureRecognizer.Feedback.CLICK));
+
+        felt.clear();
+        g.pointerDown(0, 10, 10, 2000);
+        g.pointerDown(1, 40, 10, 2010);
+        g.pointerUp(1, 2080);
+        g.pointerUp(0, 2090);
+        assertEquals(List.of(GestureRecognizer.Feedback.CLICK), felt, "clic derecho");
+    }
+
+    @Test
+    void elScrollDaUnaMuescaCada120Unidades() {
+        g.pointerDown(0, 0, 300, 0);
+        g.pointerDown(1, 40, 300, 5);
+        for (int i = 1; i <= 30; i++) {
+            g.pointerMove(0, 0, 300 - 5 * i, 10L * i);
+            g.pointerMove(1, 40, 300 - 5 * i, 10L * i);
+        }
+        long notches = count(GestureRecognizer.Feedback.NOTCH);
+        assertEquals(Math.abs(wheel) / GestureRecognizer.NOTCH_UNITS, notches, 1);
+        assertTrue(notches >= 3, "muescas: " + notches + ", rueda: " + wheel);
+        assertEquals(0, count(GestureRecognizer.Feedback.TEXTURE), "el scroll no usa la textura del cursor");
     }
 
     @Test

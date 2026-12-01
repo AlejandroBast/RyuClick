@@ -26,6 +26,10 @@ class MainViewSnapshotTest {
 
     private static final MainView.Actions NO_OP = new MainView.Actions() {
         @Override
+        public void allowFirewall() {
+        }
+
+        @Override
         public void setAllowConnections(boolean allow) {
         }
 
@@ -102,6 +106,13 @@ class MainViewSnapshotTest {
             view.show(page);
             save(view, "5-" + page.toLowerCase().replace(' ', '-').replace('ó', 'o'));
         }
+
+        view.show("Inicio");
+        view.showFirewall(java.util.Set.of("Private"), false);
+        save(view, "6-firewall");
+        view.showFirewall(java.util.Set.of("Private"), true);
+        save(view, "6-firewall-esperando");
+        view.showFirewall(java.util.Set.of(), false);
     }
 
     private static void save(MainView view, String name) throws Exception {
